@@ -1,78 +1,61 @@
 # SupportBot Pro
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-2.0.0-blue.svg" alt="Version 2.0.0">
-  <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="MIT License">
-  <img src="https://img.shields.io/badge/node-20.x-brightgreen.svg" alt="Node 20.x">
-  <img src="https://img.shields.io/badge/MCP-Server-orange.svg" alt="MCP Server">
+  <img src="https://img.shields.io/badge/version-1.0.0-blue.svg" alt="Version">
+  <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License">
+  <img src="https://img.shields.io/badge/node-20.x-brightgreen.svg" alt="Node.js">
+  <img src="https://img.shields.io/badge/MCP-Server-orange.svg" alt="MCP">
+  <img src="https://img.shields.io/badge/typescript-strict-yellow.svg" alt="TypeScript">
 </p>
 
 <p align="center">
-  <b>Intelligent Customer Support Ticket Processing Agent</b><br>
-  An MCP server that simulates semantic analysis of customer support tickets with sentiment detection and automated response generation.
+  <b>Intelligent Customer Support Automation via MCP</b><br>
+  <i>Ticket triage, sentiment analysis, escalation detection, and response generation — all in one MCP server.</i>
 </p>
 
 ---
 
-## Table of Contents
+## What It Does
 
-- [Architecture](#architecture)
-- [Features](#features)
-- [Quick Start](#quick-start)
-- [API Reference](#api-reference)
-- [Configuration](#configuration)
-- [Environment Variables](#environment-variables)
-- [Docker Usage](#docker-usage)
-- [Development Guide](#development-guide)
-- [Testing](#testing)
-- [Linting and Formatting](#linting-and-formatting)
-- [Project Structure](#project-structure)
-- [Contributing](#contributing)
-- [License](#license)
+SupportBot Pro is an MCP (Model Context Protocol) server that provides end-to-end customer support automation. It classifies incoming tickets by category and urgency, analyzes customer sentiment, detects escalation risk across conversation history, and generates contextually appropriate draft responses — all through a single unified tool interface.
+
+### Core Capabilities
+
+| Capability | Description |
+|-----------|-------------|
+| **Ticket Triage** | Classifies tickets into billing, technical, account, feature request, onboarding, or general categories |
+| **Sentiment Analysis** | Detects positive, negative, frustrated, or neutral customer sentiment with confidence scores |
+| **Urgency Detection** | Assigns critical / high / medium / low urgency levels based on keyword signals |
+| **Escalation Detection** | Tracks conversation history and flags tickets at risk of escalation using multi-signal scoring |
+| **Response Generation** | Produces category-aware, sentiment-adjusted draft responses with quality grading |
+| **Knowledge Base Matching** | Matches incoming issues against known solutions with confidence-ranked results |
+| **Resolution Prediction** | Estimates likelihood of resolution and predicted turns-to-close |
+| **Session Statistics** | Aggregates ticket metrics — category distribution, sentiment breakdown, escalation rates |
 
 ---
 
 ## Architecture
 
 ```
-┌───────────────────────────────────────────────────────────────┐
-│                       SupportBot Pro                            │
-│                                                                 │
-│  ┌──────────────┐    ┌──────────────┐    ┌────────────────┐    │
-│  │   HTTP/Stdio  │    │   MCP Core   │    │   Ticket       │    │
-│  │   Transport   │───▶│    Server    │───▶│   Processor    │    │
-│  └──────────────┘    └──────────────┘    └────────────────┘    │
-│                            │                      │             │
-│                     ┌──────▼──────┐      ┌────────▼────────┐   │
-│                     │   Response   │      │  Sentiment &    │   │
-│                     │   Formatter  │      │  Urgency Engine │   │
-│                     └─────────────┘      └─────────────────┘   │
-│                                                                 │
-└───────────────────────────────────────────────────────────────┘
-         │                    │                    │
-         ▼                    ▼                    ▼
-  ┌────────────┐     ┌────────────┐     ┌──────────────────┐
-  │  Client    │     │   CI/CD    │     │   Response       │
-  │  (CLI/GUI) │     │  Pipeline  │     │   Generator      │
-  └────────────┘     └────────────┘     └──────────────────┘
+┌─────────────────────────────────────────────────────────┐
+│                    MCP Client / Host                     │
+└──────────────────────────┬──────────────────────────────┘
+                           │ MCP Protocol (stdio/HTTP)
+┌──────────────────────────▼──────────────────────────────┐
+│                   SupportBot Pro Server                  │
+│                                                         │
+│  ┌─────────────┐  ┌──────────────┐  ┌───────────────┐  │
+│  │  Triage      │  │  Response    │  │  Escalation   │  │
+│  │  Engine      │  │  Generator   │  │  Detector     │  │
+│  └──────┬──────┘  └──────┬───────┘  └───────┬───────┘  │
+│         │                │                   │          │
+│  ┌──────▼──────────────▼───────────────────▼───────┐   │
+│  │           Knowledge Base + Statistics            │   │
+│  └──────────────────────────────────────────────────┘   │
+└─────────────────────────────────────────────────────────┘
 ```
 
-SupportBot Pro employs a modular MCP-based architecture. Incoming support tickets are received via stdio or HTTP transport, processed through the MCP server core, and analyzed by the ticket processor engine. The sentiment and urgency engine determines the nature of the customer inquiry, and the response generator produces an automated reply suggestion.
-
----
-
-## Features
-
-- **Intelligent Ticket Analysis** — Simulates semantic analysis of customer support messages
-- **Sentiment Detection** — Identifies customer sentiment (positive, neutral, negative, frustrated)
-- **Urgency Classification** — Determines ticket urgency (low, medium, high, critical)
-- **Automated Response Suggestions** — Generates contextually appropriate automated replies
-- **MCP Protocol Support** — Fully compliant with the Model Context Protocol standard
-- **Health Check Endpoint** — Built-in health monitoring for container orchestration
-- **Configurable Analysis Parameters** — Adjust analysis thresholds via environment configuration
-- **Structured Logging** — Comprehensive logging with configurable levels
-- **Multi-Transport Support** — Operates over stdio or HTTP transport layers
-- **Lightweight & Efficient** — Minimal dependencies for fast startup and low overhead
+The server uses a keyword-based scoring engine as the primary classifier, with optional OpenAI-powered triage when `OPENAI_API_KEY` is configured. Conversation history is tracked per ticket for multi-turn escalation detection.
 
 ---
 
@@ -80,80 +63,109 @@ SupportBot Pro employs a modular MCP-based architecture. Incoming support ticket
 
 ### Prerequisites
 
-- [Node.js](https://nodejs.org/) 18.x or 20.x
+- Node.js 18+ or 20+
 - npm 9+
 
 ### Installation
 
 ```bash
-# Clone the repository
-git clone https://github.com/amanhammadK/supportbot-pro.git
+git clone https://github.com/your-org/supportbot-pro.git
 cd supportbot-pro
-
-# Install dependencies
 npm install
-
-# Copy environment file
 cp .env.example .env
 ```
 
-### Running
+### Run the Server
 
 ```bash
-# Start the server
-npm start
-
-# Or with explicit Node.js
 node index.js
 ```
 
-The server will start and listen for MCP connections over stdio.
+The server starts and listens for MCP connections over stdio.
 
 ---
 
-## API Reference
+## MCP Tools
 
-### Tool: `process_ticket`
+### `triage_ticket`
 
-Processes a customer support ticket and generates an automated response.
+Analyze a support ticket — classify category, urgency, and sentiment.
 
-| Parameter    | Type   | Required | Description                              |
-|-------------|--------|----------|------------------------------------------|
-| `customerId`| string | Yes      | Unique identifier for the customer       |
-| `message`   | string | Yes      | Customer support message content         |
+**Input:**
 
-**Example Request:**
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `ticketText` | string | Yes | The customer support ticket text |
+| `customerId` | string | No | Optional customer ID for tracking |
 
-```json
-{
-  "customerId": "cust-001",
-  "message": "I've been waiting for a response for 3 days and my issue is critical!"
-}
-```
-
-**Example Response:**
+**Output:**
 
 ```json
 {
-  "ticketId": "tkt-456def",
-  "sentiment": "frustrated",
-  "urgency": "high",
-  "response": "We sincerely apologize for the delay. A senior support agent will be assigned to your case immediately.",
+  "ticketId": "TKT-M1K2N3",
   "customerId": "cust-001",
-  "processedAt": "2026-07-16T12:00:00Z"
+  "analysis": {
+    "category": "technical",
+    "urgency": "high",
+    "sentiment": "negative",
+    "confidence": 0.85
+  },
+  "analyzedWith": "keyword-based",
+  "timestamp": "2026-08-15T10:30:00Z"
 }
 ```
 
-### Health Check
+### `suggest_response`
 
-```
-GET /health
-```
+Generate a draft reply for a support ticket based on content and classification.
 
-| Response Code | Description     |
-|--------------|-----------------|
-| 200          | Service is healthy |
-| 503          | Service is unavailable |
+**Input:**
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `ticketText` | string | Yes | The customer support ticket text |
+| `customerId` | string | No | Optional customer ID |
+
+**Output includes:** suggested response, category, urgency, sentiment, escalation status, resolution prediction, knowledge base matches, and response quality score (grade A–D).
+
+### `get_ticket_stats`
+
+Get aggregate statistics for all tickets processed in this session — category distribution, sentiment breakdown, average confidence, and escalation rate.
+
+---
+
+## How It Works
+
+### Category Classification
+
+Tickets are scored against keyword dictionaries for 6 categories, each with weighted terms:
+
+- **Billing** — refund, charge, payment, invoice, subscription
+- **Technical** — bug, error, crash, API, integration, webhook
+- **Account** — password, login, MFA, SSO, permissions
+- **Feature Request** — feature, suggestion, roadmap, enhancement
+- **Onboarding** — getting started, setup, documentation, tutorial
+- **General** — fallback with reduced weight
+
+### Escalation Detection
+
+The system tracks conversation turns per ticket and detects escalation risk through:
+
+- Repeated negative sentiment (2+ occurrences)
+- Persistent frustration signals
+- Escalation keywords (legal, lawyer, sue, social media threats)
+- Extended conversation without resolution (4+ turns)
+- Rapid-fire message patterns (high urgency indicator)
+
+### Response Quality Scoring
+
+Generated responses are graded on three dimensions:
+
+| Dimension | Weight | Measures |
+|-----------|--------|----------|
+| Completeness | 35% | Length, category relevance, specificity |
+| Tone Appropriateness | 35% | Empathetic language, acknowledgment phrases |
+| Actionability | 30% | Clear next steps, questions, resolution language |
 
 ---
 
@@ -161,31 +173,27 @@ GET /health
 
 ### Environment Variables
 
-| Variable          | Type    | Default                | Description                              |
-|-------------------|---------|------------------------|------------------------------------------|
-| `PORT`            | number  | `3000`                 | HTTP server port                         |
-| `NODE_ENV`        | string  | `development`          | Environment mode (development/production)|
-| `LOG_LEVEL`       | string  | `info`                 | Logging level (debug/info/warn/error)    |
-| `MCP_SERVER_NAME` | string  | `supportbot-pro`       | MCP server identifier                    |
+| Variable | Type | Default | Description |
+|----------|------|---------|-------------|
+| `PORT` | number | `3000` | HTTP server port |
+| `NODE_ENV` | string | `development` | Environment mode |
+| `LOG_LEVEL` | string | `info` | Logging level (debug/info/warn/error) |
+| `MCP_SERVER_NAME` | string | `supportbot-pro` | MCP server identifier |
+| `OPENAI_API_KEY` | string | — | Enables OpenAI-powered triage |
+| `OPENAI_MODEL` | string | `gpt-4o-mini` | Model for AI triage |
 
 ---
 
-## Docker Usage
+## Docker
 
-### Building the Image
+### Build and Run
 
 ```bash
 docker build -t supportbot-pro:latest .
-```
-
-### Running the Container
-
-```bash
 docker run -d \
   --name supportbot-pro \
   -p 3000:3000 \
   -e NODE_ENV=production \
-  -e LOG_LEVEL=info \
   supportbot-pro:latest
 ```
 
@@ -200,166 +208,64 @@ services:
       - "3000:3000"
     environment:
       - NODE_ENV=production
-      - LOG_LEVEL=info
     healthcheck:
       test: ["CMD", "node", "-e", "require('http').get('http://localhost:3000/health', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)}).on('error', () => process.exit(1))"]
       interval: 30s
       timeout: 10s
       retries: 3
-      start_period: 5s
 ```
 
-### Multi-Stage Build
-
-The Dockerfile uses a multi-stage build strategy:
-
-1. **Builder Stage** — Installs production dependencies using `npm ci`
-2. **Runner Stage** — Creates a non-root user, copies only the necessary artifacts
-
-This results in a smaller, more secure final image suitable for production deployments.
-
----
-
-## Development Guide
-
-### Prerequisites
-
-- Node.js 18.x or 20.x
-- npm 9+
-- Git
-
-### Setup
-
-```bash
-# Fork and clone the repository
-git clone https://github.com/amanhammadK/supportbot-pro.git
-cd supportbot-pro
-
-# Install all dependencies (including dev)
-npm install
-
-# Copy environment file
-cp .env.example .env
-```
-
-### Available Scripts
-
-| Script          | Description                              |
-|-----------------|------------------------------------------|
-| `npm start`     | Start the MCP server                     |
-| `npm test`      | Run the test suite with Jest             |
-| `npm run lint`  | Lint the codebase with ESLint            |
-| `npm run format`| Format code with Prettier                |
-
-### Code Style
-
-- **ESLint** — Configured for ES2022+ with recommended rules
-- **Prettier** — Consistent code formatting
-- **ES Modules** — Uses `import`/`export` syntax (type: module in package.json)
-
-### Branch Strategy
-
-- `master` — Production-ready code
-- Feature branches — `feat/description`
-- Fix branches — `fix/description`
+The Dockerfile uses a multi-stage build with a non-root user for production deployments.
 
 ---
 
 ## Testing
 
-The project uses Jest for unit and integration testing.
-
 ```bash
-# Run all tests
-npm test
-
-# Run with coverage
-npx jest --coverage
-
-# Run in watch mode
-npx jest --watch
+npm test                    # Run all tests
+npx jest --coverage         # Run with coverage
+npx jest --watch            # Watch mode
 ```
+
+Tests cover triage logic, response generation, escalation detection, MCP protocol compliance, and statistics tracking.
 
 ---
 
-## Linting and Formatting
+## Development
 
-```bash
-# Run linter
-npm run lint
+### Scripts
 
-# Format code
-npm run format
-```
+| Command | Description |
+|---------|-------------|
+| `npm start` | Start the MCP server |
+| `npm test` | Run test suite |
+| `npm run lint` | Lint with ESLint |
+| `npm run format` | Format with Prettier |
 
----
-
-## Project Structure
+### Project Structure
 
 ```
 supportbot-pro/
-├── .github/
-│   └── workflows/
-│       └── ci.yml                    # CI/CD pipeline
 ├── src/
-│   ├── mcpServer.js                  # MCP server setup
-│   └── tools/
-│       └── processTicket.js          # Ticket processing tool
+│   ├── agent.ts           # Agent entry point
+│   ├── mcpServer.js       # MCP server with tool definitions
+│   ├── supportbot.js      # Core triage, response, escalation logic
+│   ├── schemas.js         # Zod validation schemas
+│   ├── bot.py             # Python fallback handler
+│   └── index.ts           # TypeScript entry point
 ├── tests/
-│   └── processTicket.test.js         # Unit tests
-├── .env.example                      # Environment variable template
-├── .gitignore                        # Git ignore rules
-├── .prettierrc                       # Prettier configuration
-├── Dockerfile                        # Multi-stage Docker build
-├── eslint.config.js                  # ESLint configuration
-├── index.js                          # Application entry point
-├── jest.config.js                    # Jest configuration
-├── package.json                      # Node.js manifest
-└── README.md                         # This file
+│   ├── supportbot.test.js
+│   ├── mcp.test.js
+│   └── agent.test.ts
+├── Dockerfile
+├── docker-compose.yml
+├── index.js               # Main entry point
+├── package.json
+└── .env.example
 ```
-
----
-
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feat/amazing-feature`)
-3. Commit your changes (`git commit -m 'feat: add amazing feature'`)
-4. Push to the branch (`git push origin feat/amazing-feature`)
-5. Open a Pull Request
-
-Please ensure your code passes linting and all tests before submitting.
 
 ---
 
 ## License
 
-```
-MIT License
-
-Copyright (c) 2026 Aman Hammad
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-```
-
----
-
-<p align="center">
-  Built with ❤️ for the AI community
-</p>
+MIT — see [LICENSE](LICENSE) for details.
