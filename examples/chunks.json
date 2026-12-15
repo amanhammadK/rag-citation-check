@@ -1,0 +1,12 @@
+[
+  {
+    "id": "1",
+    "title": "Gateway Migration Postmortem",
+    "text": "The payment gateway migrated to PostgreSQL 16 on 2025-02-18, reducing p99 checkout latency by 34% to 120ms."
+  },
+  {
+    "id": "doc_b",
+    "title": "API Quotas",
+    "text": "API rate limits default to 600 requests per minute per workspace. Reference documentation is published at https://docs.example.com/rate-limits."
+  }
+]

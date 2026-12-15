@@ -1,271 +1,210 @@
-# SupportBot Pro
+# rag-citation-check
 
-<p align="center">
-  <img src="https://img.shields.io/badge/version-1.0.0-blue.svg" alt="Version">
-  <img src="https://img.shields.io/badge/license-MIT-green.svg" alt="License">
-  <img src="https://img.shields.io/badge/node-20.x-brightgreen.svg" alt="Node.js">
-  <img src="https://img.shields.io/badge/MCP-Server-orange.svg" alt="MCP">
-  <img src="https://img.shields.io/badge/typescript-strict-yellow.svg" alt="TypeScript">
-</p>
+Deterministic offline citation and grounding verifier for Retrieval-Augmented Generation (RAG) outputs.
 
-<p align="center">
-  <b>Intelligent Customer Support Automation via MCP</b><br>
-  <i>Ticket triage, sentiment analysis, escalation detection, and response generation — all in one MCP server.</i>
-</p>
+`rag-citation-check` audits generated answers containing inline citations (`[1]`, `[doc_a]`, `[1, 2]`, `[source: 3]`) against their retrieved JSON or JSONL source chunks without calling an LLM judge. It runs in milliseconds with zero runtime third-party dependencies (Python 3.10+ standard library only) and returns CI-friendly exit codes.
 
----
+## What It Checks
 
-## What It Does
-
-SupportBot Pro is an MCP (Model Context Protocol) server that provides end-to-end customer support automation. It classifies incoming tickets by category and urgency, analyzes customer sentiment, detects escalation risk across conversation history, and generates contextually appropriate draft responses — all through a single unified tool interface.
-
-### Core Capabilities
-
-| Capability | Description |
-|-----------|-------------|
-| **Ticket Triage** | Classifies tickets into billing, technical, account, feature request, onboarding, or general categories |
-| **Sentiment Analysis** | Detects positive, negative, frustrated, or neutral customer sentiment with confidence scores |
-| **Urgency Detection** | Assigns critical / high / medium / low urgency levels based on keyword signals |
-| **Escalation Detection** | Tracks conversation history and flags tickets at risk of escalation using multi-signal scoring |
-| **Response Generation** | Produces category-aware, sentiment-adjusted draft responses with quality grading |
-| **Knowledge Base Matching** | Matches incoming issues against known solutions with confidence-ranked results |
-| **Resolution Prediction** | Estimates likelihood of resolution and predicted turns-to-close |
-| **Session Statistics** | Aggregates ticket metrics — category distribution, sentiment breakdown, escalation rates |
-
----
+- **Fabricated chunk IDs**: verifies every cited bracket identifier maps to an actual retrieved chunk.
+- **Lexical and n-gram grounding**: measures stemmed content-token recall and bigram overlap between each factual sentence and its cited chunk(s).
+- **Exact factual entities**: extracts and normalizes numbers (including currency and K/M/B magnitudes), version strings, percentages, dates (ISO, month-name, quarter, year with granularity rules), and URLs, confirming each appears in the cited evidence.
+- **Uncited factual claims**: identifies declarative factual sentences lacking inline citations while ignoring conversational framing and explicit source-gap abstentions.
+- **Aggregate RAG metrics**: computes groundedness, citation precision, citation recall, and entity grounding rate across single answers or JSONL evaluation datasets.
 
 ## Architecture
 
-```
-┌─────────────────────────────────────────────────────────┐
-│                    MCP Client / Host                     │
-└──────────────────────────┬──────────────────────────────┘
-                           │ MCP Protocol (stdio/HTTP)
-┌──────────────────────────▼──────────────────────────────┐
-│                   SupportBot Pro Server                  │
-│                                                         │
-│  ┌─────────────┐  ┌──────────────┐  ┌───────────────┐  │
-│  │  Triage      │  │  Response    │  │  Escalation   │  │
-│  │  Engine      │  │  Generator   │  │  Detector     │  │
-│  └──────┬──────┘  └──────┬───────┘  └───────┬───────┘  │
-│         │                │                   │          │
-│  ┌──────▼──────────────▼───────────────────▼───────┐   │
-│  │           Knowledge Base + Statistics            │   │
-│  └──────────────────────────────────────────────────┘   │
-└─────────────────────────────────────────────────────────┘
+```text
+  Answer text + Retrieved chunks (JSON / JSONL)
+                       |
+                       v
+        +-----------------------------+
+        |   parser.py                 |
+        |   Sentence splitter         |
+        |   Inline citation extractor |
+        +--------------+--------------+
+                       |
+           +-----------+-----------+
+           |                       |
+           v                       v
+  +------------------+    +----------------------+
+  | text.py          |    | entities.py          |
+  | Stemming         |    | URLs, dates, years   |
+  | Unigram & bigram |    | Percentages, numbers |
+  | overlap scoring  |    | & version strings    |
+  +--------+---------+    +----------+-----------+
+           |                         |
+           +-----------+-------------+
+                       |
+                       v
+        +-----------------------------+
+        |   verifier.py               |
+        |   Per-sentence grounding    |
+        |   Gate thresholds & scores  |
+        +--------------+--------------+
+                       |
+                       v
+        +-----------------------------+
+        |   reporter.py / cli.py      |
+        |   Text | JSON | Markdown    |
+        |   Exit codes: 0 / 1 / 2     |
+        +-----------------------------+
 ```
 
-The server uses a keyword-based scoring engine as the primary classifier, with optional OpenAI-powered triage when `OPENAI_API_KEY` is configured. Conversation history is tracked per ticket for multi-turn escalation detection.
+## Installation
 
----
+Requires Python 3.10 or newer. No external runtime packages are installed.
+
+```bash
+pip install git+https://github.com/amanhammadK/rag-citation-check.git
+```
+
+For local development:
+
+```bash
+git clone https://github.com/amanhammadK/rag-citation-check.git
+cd rag-citation-check
+pip install -e ".[dev]"
+```
 
 ## Quick Start
 
-### Prerequisites
-
-- Node.js 18+ or 20+
-- npm 9+
-
-### Installation
+### 1. Audit a single answer
 
 ```bash
-git clone https://github.com/your-org/supportbot-pro.git
-cd supportbot-pro
-npm install
-cp .env.example .env
+rag-citation-check verify \
+  --answer-file examples/answer.txt \
+  --chunks examples/chunks.json
 ```
 
-### Run the Server
+Sample output (exits with code `1`):
+
+```text
+RAG Citation Audit: FAIL
+========================
+Chunks loaded:        2
+Sentences:            3 total (3 factual, 1 grounded, 1 uncited)
+Citations:            3 total (3 unique, 2 supported, 1 fabricated)
+Groundedness:         33.3%
+Citation Precision:   66.7%
+Citation Recall:      66.7%
+Entity Grounding:     83.3%
+
+Failure Reasons:
+  - Detected 1 fabricated citation(s)
+  - Detected 1 unsupported numeric/date/percentage/URL claim(s)
+  - Detected 1 uncited factual claim(s)
+  - Groundedness score 33.33% is below threshold 80.00%
+  - Citation precision 66.67% is below threshold 80.00%
+  - Citation recall 66.67% is below threshold 80.00%
+
+Findings (3):
+  [ERROR] S1 (fabricated_citation): Cited chunk ID '[99]' does not exist in retrieved sources.
+  [ERROR] S1 (unsupported_percentage): Unsupported percentage '45%' not found in cited chunk(s) [1].
+  [ERROR] S3 (uncited_claim): Factual claim has no inline citation.
+```
+
+### 2. Emit JSON or Markdown for CI pipelines
 
 ```bash
-node index.js
+rag-citation-check verify \
+  --answer-file examples/answer.txt \
+  --chunks examples/chunks.json \
+  --format json
+
+rag-citation-check verify \
+  --answer-file examples/answer.txt \
+  --chunks examples/chunks.json \
+  --format markdown >> "$GITHUB_STEP_SUMMARY"
 ```
 
-The server starts and listens for MCP connections over stdio.
+### 3. Batch-audit a JSONL eval set
 
----
-
-## MCP Tools
-
-### `triage_ticket`
-
-Analyze a support ticket — classify category, urgency, and sentiment.
-
-**Input:**
-
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `ticketText` | string | Yes | The customer support ticket text |
-| `customerId` | string | No | Optional customer ID for tracking |
-
-**Output:**
-
-```json
-{
-  "ticketId": "TKT-M1K2N3",
-  "customerId": "cust-001",
-  "analysis": {
-    "category": "technical",
-    "urgency": "high",
-    "sentiment": "negative",
-    "confidence": 0.85
-  },
-  "analyzedWith": "keyword-based",
-  "timestamp": "2026-08-15T10:30:00Z"
-}
-```
-
-### `suggest_response`
-
-Generate a draft reply for a support ticket based on content and classification.
-
-**Input:**
-
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `ticketText` | string | Yes | The customer support ticket text |
-| `customerId` | string | No | Optional customer ID |
-
-**Output includes:** suggested response, category, urgency, sentiment, escalation status, resolution prediction, knowledge base matches, and response quality score (grade A–D).
-
-### `get_ticket_stats`
-
-Get aggregate statistics for all tickets processed in this session — category distribution, sentiment breakdown, average confidence, and escalation rate.
-
----
-
-## How It Works
-
-### Category Classification
-
-Tickets are scored against keyword dictionaries for 6 categories, each with weighted terms:
-
-- **Billing** — refund, charge, payment, invoice, subscription
-- **Technical** — bug, error, crash, API, integration, webhook
-- **Account** — password, login, MFA, SSO, permissions
-- **Feature Request** — feature, suggestion, roadmap, enhancement
-- **Onboarding** — getting started, setup, documentation, tutorial
-- **General** — fallback with reduced weight
-
-### Escalation Detection
-
-The system tracks conversation turns per ticket and detects escalation risk through:
-
-- Repeated negative sentiment (2+ occurrences)
-- Persistent frustration signals
-- Escalation keywords (legal, lawyer, sue, social media threats)
-- Extended conversation without resolution (4+ turns)
-- Rapid-fire message patterns (high urgency indicator)
-
-### Response Quality Scoring
-
-Generated responses are graded on three dimensions:
-
-| Dimension | Weight | Measures |
-|-----------|--------|----------|
-| Completeness | 35% | Length, category relevance, specificity |
-| Tone Appropriateness | 35% | Empathetic language, acknowledgment phrases |
-| Actionability | 30% | Clear next steps, questions, resolution language |
-
----
-
-## Configuration
-
-### Environment Variables
-
-| Variable | Type | Default | Description |
-|----------|------|---------|-------------|
-| `PORT` | number | `3000` | HTTP server port |
-| `NODE_ENV` | string | `development` | Environment mode |
-| `LOG_LEVEL` | string | `info` | Logging level (debug/info/warn/error) |
-| `MCP_SERVER_NAME` | string | `supportbot-pro` | MCP server identifier |
-| `OPENAI_API_KEY` | string | — | Enables OpenAI-powered triage |
-| `OPENAI_MODEL` | string | `gpt-4o-mini` | Model for AI triage |
-
----
-
-## Docker
-
-### Build and Run
+Each line in the JSONL file contains `{"id": "...", "answer": "...", "chunks": [...]}`:
 
 ```bash
-docker build -t supportbot-pro:latest .
-docker run -d \
-  --name supportbot-pro \
-  -p 3000:3000 \
-  -e NODE_ENV=production \
-  supportbot-pro:latest
+rag-citation-check batch \
+  --dataset evals/rag_outputs.jsonl \
+  --min-pass-rate 0.95 \
+  --format json
 ```
 
-### Docker Compose
-
-```yaml
-version: "3.8"
-services:
-  app:
-    build: .
-    ports:
-      - "3000:3000"
-    environment:
-      - NODE_ENV=production
-    healthcheck:
-      test: ["CMD", "node", "-e", "require('http').get('http://localhost:3000/health', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)}).on('error', () => process.exit(1))"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-```
-
-The Dockerfile uses a multi-stage build with a non-root user for production deployments.
-
----
-
-## Testing
+### 4. Inspect parsed sentences and entities
 
 ```bash
-npm test                    # Run all tests
-npx jest --coverage         # Run with coverage
-npx jest --watch            # Watch mode
+rag-citation-check inspect \
+  --answer "Revenue rose 12% to $1.5M in Q1 2025 [1]." \
+  --format json
 ```
 
-Tests cover triage logic, response generation, escalation detection, MCP protocol compliance, and statistics tracking.
+### 5. Python API
 
----
+```python
+from rag_citation_check import CheckConfig, Chunk, verify_answer
+
+chunks = [
+    Chunk(
+        id="1",
+        text="Checkout p99 latency dropped 34% to 120ms after the 2025-02-18 migration.",
+    )
+]
+answer = "Checkout p99 latency dropped 34% to 120ms on February 18, 2025 [1]."
+
+report = verify_answer(answer, chunks, config=CheckConfig(min_groundedness=0.9))
+print(report.passed, report.metrics.groundedness_score)
+```
+
+## CLI Reference
+
+### Subcommands
+
+| Subcommand | Purpose |
+| :--- | :--- |
+| `verify` | Audit a single answer against a JSON/JSONL chunk file or combined `--input` JSON. |
+| `batch` | Audit a JSONL dataset of `{id?, answer, chunks}` records and enforce `--min-pass-rate`. |
+| `inspect` | Print segmented sentences, extracted citation IDs, and extracted entities for debugging. |
+
+### Key Flags
+
+| Flag | Default | Description |
+| :--- | :--- | :--- |
+| `--answer` / `--answer-file` | - | Inline answer string or path (`-` for stdin). |
+| `--chunks` | - | Path to retrieved chunks (JSON array, wrapper object, id-to-text map, or JSONL). |
+| `--input` | - | Combined JSON object with both `answer` and `chunks` fields (`verify` only). |
+| `--dataset` | - | Path to JSONL evaluation file (`batch` only, `-` for stdin). |
+| `--format` | `text` | Output format: `text`, `json`, or `markdown` (`verify`). |
+| `--min-groundedness` | `0.80` | Minimum fraction of grounded factual sentences. |
+| `--min-precision` | `0.80` | Minimum fraction of citations that exist and support their sentence. |
+| `--min-recall` | `0.80` | Minimum fraction of factual sentences backed by a supporting citation. |
+| `--min-lexical-overlap` | `0.25` | Minimum stemmed content-word overlap per cited sentence. |
+| `--min-grounding-score` | `0.25` | Minimum composite unigram/bigram score per cited sentence. |
+| `--min-pass-rate` | `1.0` | Minimum fraction of passing cases (`batch` only). |
+| `--allow-uncited` | `false` | Downgrade uncited factual claims from error to warning. |
+| `--no-numeric-check` | `false` | Skip number and percentage verification. |
+| `--no-date-check` | `false` | Skip date and year verification. |
+| `--no-url-check` | `false` | Skip URL verification. |
+| `--strict-numbers` | `false` | Require exact numeric string formatting instead of normalized equivalents. |
+| `--case-sensitive-ids` | `false` | Match chunk IDs with case sensitivity. |
+| `--fail-on-warnings` | `false` | Exit non-zero if any warning (such as weak citations) is emitted. |
+| `-v`, `--verbose` | `false` | Include per-sentence scores and full sentence text in terminal output. |
+
+### Exit Codes
+
+| Exit Code | Meaning |
+| :---: | :--- |
+| `0` | All verification gates and thresholds passed. |
+| `1` | One or more verification errors or threshold checks failed. |
+| `2` | Invalid CLI arguments, missing files, or malformed JSON/JSONL input. |
 
 ## Development
 
-### Scripts
-
-| Command | Description |
-|---------|-------------|
-| `npm start` | Start the MCP server |
-| `npm test` | Run test suite |
-| `npm run lint` | Lint with ESLint |
-| `npm run format` | Format with Prettier |
-
-### Project Structure
-
+```bash
+ruff format --check src tests
+ruff check src tests
+pytest -q
+python -m rag_citation_check --help
 ```
-supportbot-pro/
-├── src/
-│   ├── agent.ts           # Agent entry point
-│   ├── mcpServer.js       # MCP server with tool definitions
-│   ├── supportbot.js      # Core triage, response, escalation logic
-│   ├── schemas.js         # Zod validation schemas
-│   ├── bot.py             # Python fallback handler
-│   └── index.ts           # TypeScript entry point
-├── tests/
-│   ├── supportbot.test.js
-│   ├── mcp.test.js
-│   └── agent.test.ts
-├── Dockerfile
-├── docker-compose.yml
-├── index.js               # Main entry point
-├── package.json
-└── .env.example
-```
-
----
 
 ## License
 
-MIT — see [LICENSE](LICENSE) for details.
+MIT. See [LICENSE](LICENSE).

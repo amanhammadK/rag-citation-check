@@ -1,0 +1,1 @@
+The payment gateway migrated to PostgreSQL 16 on February 18, 2025, cutting p99 checkout latency by 45% to 120ms [1][99]. Workspaces default to 600 requests per minute at https://docs.example.com/rate-limits [doc_b]. Failover clusters run in three European regions.
